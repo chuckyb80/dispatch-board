@@ -1,0 +1,31 @@
+{
+  "team": "Harbour Street Bakery (sample team)",
+  "timezone": "UTC",
+  "as_of": "2026-12-01",
+  "goal": {
+    "draft": false,
+    "line": "Book the first three paying catering orders.",
+    "source": "Made-up sample. The goal is read from the board's '## The goal' section when it has one.",
+    "tracks": [
+      {"name": "Cash engine", "what": "Catering orders", "state": "Menu and price sheet ready.", "gate": "Owner sends the first offer.", "who": "owner"},
+      {"name": "Asset", "what": "Order form", "state": "Built on a branch.", "gate": "Owner reviews the draft PR.", "who": "owner"},
+      {"name": "Hedge", "what": "Weekend market stall", "state": "Running every Saturday.", "gate": "None this week.", "who": "builder"}
+    ]
+  },
+  "lanes": [
+    {"id": "owner", "name": "Alex", "role": "Owner. Nothing is spent, sent, merged, deployed or deleted without their word.", "where": "Phone, laptop"},
+    {"id": "chief", "name": "Chief", "role": "Daily run. Keeps the board, hands out work, checks results.", "where": "Daily 07:00", "match": ["chief"]},
+    {"id": "chats", "name": "Helper chats", "role": "One-off helpers for planning and drafts.", "where": "Chat app"},
+    {"id": "builder", "name": "Builder", "role": "Writes code overnight. Opens draft PRs, never merges.", "where": "Laptop, 23:00 to 06:00", "match": ["builder", "nightly batch"]},
+    {"id": "scout", "name": "Scout", "role": "Research from public pages only.", "where": "Cloud", "match": ["scout"]},
+    {"id": "server", "name": "Server jobs", "role": "Timed jobs with no agent: backups and mirrors.", "where": "Small VPS"}
+  ],
+  "runs_note": "Times are UTC. Typed by hand from the cron lists.",
+  "runs": [
+    {"lane": "server", "start": "22:30", "label": "Mirror the repos"},
+    {"lane": "builder", "start": "23:00", "end": "06:00", "label": "Night queue: one coding job after another"},
+    {"lane": "server", "start": "02:00", "label": "Encrypted backup"},
+    {"lane": "chief", "start": "07:00", "label": "Daily chief run: set Today, check results"},
+    {"lane": "scout", "start": "10:00", "label": "Research task of the day"}
+  ]
+}

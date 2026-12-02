@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dispatch board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a dispatcher's sheet. Goal on top like a road sign, one row per crew member, a 24 h strip underneath. */
+  --bg:#e6e9ea; --surface:#f8f9f9; --ink:#1a1e21; --muted:#566067; --line:#c6ccd0;
+  --paint:#f0b90b; --paint-ink:#6f4f00; --risk:#b3261e; --ok:#1c7446;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16181a; --surface:#202326; --ink:#eceeef; --muted:#9ba4aa; --line:#383d42;
+    --paint:#f5c518; --paint-ink:#f5c518; --risk:#ff7468; --ok:#55c792; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16181a; --surface:#202326; --ink:#eceeef; --muted:#9ba4aa; --line:#383d42;
+  --paint:#f5c518; --paint-ink:#f5c518; --risk:#ff7468; --ok:#55c792; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:22px}
+h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:.01em;margin:0;text-wrap:balance}
+h1{font-size:34px;line-height:1;text-transform:uppercase}
+h2{font-size:22px;text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.stale{color:var(--risk);font-weight:600}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;border-bottom:4px solid var(--ink);padding-bottom:12px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
+.stats b{font:700 20px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;margin-right:4px}
+.pill{display:inline-block;font:600 12px/1 var(--body);padding:4px 7px;border-radius:3px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.paint{background:var(--paint);border-color:var(--paint);color:#1a1e21}
+.pill.risk{border-color:var(--risk);color:var(--risk)}
+
+/* goal */
+.goal{background:var(--surface);border:1px solid var(--line);border-left:10px solid var(--paint);padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px}
+.goal .eyebrow{display:flex;gap:8px;align-items:center;font:600 13px/1 var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.goal-line{font:700 28px/1.12 var(--display);margin:0;max-width:26ch}
+.tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.track{border-top:2px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:5px;font-size:14.5px}
+.track h3{font-size:18px}
+.track h3 span{font:500 14px var(--body);color:var(--muted);margin-left:6px;text-transform:none;letter-spacing:0}
+.gate{color:var(--paint-ink);font-weight:600}
+.src{font-size:12.5px;color:var(--muted)}
+
+/* crew rows */
+.rows{display:flex;flex-direction:column;border:1px solid var(--line);background:var(--surface)}
+.row{display:grid;grid-template-columns:190px 1fr;gap:14px;padding:13px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.you{box-shadow:inset 4px 0 0 var(--paint)}
+.who h3{font-size:21px;line-height:1.05}
+.who p{margin:3px 0 0;font-size:13px;color:var(--muted)}
+.who .where{font-size:12px;margin-top:5px}
+.work{display:flex;flex-direction:column;gap:7px;min-width:0}
+.meta{font-size:12.5px;color:var(--muted)}
+details.job{border:1px solid var(--line);border-radius:3px;background:var(--bg)}
+details.job>summary{list-style:none;cursor:pointer;padding:8px 10px;display:flex;gap:8px;align-items:baseline;font-size:14.5px}
+details.job>summary::-webkit-details-marker{display:none}
+details.job>summary::after{content:"+";margin-left:auto;color:var(--muted);font-weight:600}
+details.job[open]>summary::after{content:"\2212"}
+details.job>summary:focus-visible, button:focus-visible{outline:2px solid var(--paint-ink);outline-offset:2px}
+.id{font:700 14px/1.2 var(--display);letter-spacing:.03em;color:var(--paint-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.body{padding:0 10px 10px;font-size:14px;color:var(--ink);max-width:68ch}
+.body p{margin:0 0 6px}
+.body .dw{color:var(--muted)}
+.nextup{border:1px dashed var(--line);border-radius:3px;padding:8px 10px;font-size:14px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.nextup b{font:700 12px var(--body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+details.out{font-size:14px}
+details.out>summary{cursor:pointer;color:var(--muted);font-weight:600;padding:4px 0}
+details.out ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+details.out li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.stuck{background:var(--surface);border:1px solid var(--risk);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.stuck h2{color:var(--risk)}
+.stuck li{margin:0}
+.stuck ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.idle{font-size:14px;color:var(--muted);font-style:italic}
+.more{align-self:flex-start;background:none;border:1px solid var(--line);color:var(--ink);font:600 13px var(--body);padding:6px 10px;border-radius:3px;cursor:pointer}
+[hidden]{display:none!important}
+.yn{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0 0}
+.yn button{font:700 13px var(--body);min-width:64px;min-height:38px;padding:6px 14px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);cursor:pointer}
+.yn button.y{border-color:var(--ok);color:var(--ok)}
+.yn button.n{border-color:var(--risk);color:var(--risk)}
+.yn button:disabled{opacity:.45;cursor:not-allowed}
+.yn .ans{font-size:12.5px;color:var(--muted)}
+.yn .ans.yes{color:var(--ok)}
+.yn .ans.no{color:var(--risk)}
+.ynrow{padding:0 2px 2px}
+#decList{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
+#decList li{display:grid;grid-template-columns:110px 44px 1fr;gap:8px;border-top:1px solid var(--line);padding:5px 0}
+#decList .a{font-weight:700}
+#decList .a.yes{color:var(--ok)}
+#decList .a.no{color:var(--risk)}
+
+/* day strip */
+.day{background:var(--surface);border:1px solid var(--line);padding:14px}
+.scroll{overflow-x:auto}
+.strip{min-width:640px;display:grid;grid-template-columns:110px 1fr;row-gap:6px;align-items:center;font-size:13px}
+.strip .name{font:700 15px var(--display);text-transform:uppercase;letter-spacing:.04em}
+.trackbar{position:relative;height:22px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - 1px),var(--line) calc(12.5% - 1px),var(--line) 12.5%);border:1px solid var(--line)}
+.blk{position:absolute;top:3px;bottom:3px;background:var(--ink);border-radius:2px;min-width:4px}
+.blk.pt{width:4px;background:var(--paint-ink)}
+.now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--risk)}
+.axis{position:relative;height:16px;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.axis span{position:absolute;transform:translateX(-50%)}
+.axis span:first-child{transform:none}
+ol.sheet{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 18px}
+ol.sheet li{display:grid;grid-template-columns:92px 1fr;gap:8px;font-size:14px;padding:5px 0;border-top:1px solid var(--line)}
+ol.sheet time{font:700 15px var(--display);font-variant-numeric:tabular-nums}
+ol.sheet small{display:block;color:var(--muted);font-size:12px}
+ol.sheet li.on time{color:var(--risk)}
+ol.sheet li.next time::after{content:" next";font:600 11px var(--body);color:var(--paint-ink);text-transform:uppercase;letter-spacing:.06em}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-top:0}
+footer{font-size:12.5px;color:var(--muted);max-width:75ch}
+@media (max-width:640px){
+  h1{font-size:30px}
+  .goal-line{font-size:24px}
+  .tracks{grid-template-columns:1fr}
+  .row{grid-template-columns:1fr;gap:8px}
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const D = {"board_date": "2026-12-01", "today": [{"id": "T-14", "owner": "Scout", "lane": "scout", "days": 1, "title": "Find 10 local offices that order lunch for meetings; public pages only.", "full": "Find 10 local offices that order lunch for meetings; public pages only.", "done_when": "list in Scout's handoff with links"}, {"id": "T-15", "owner": "Builder", "lane": "builder", "days": 2, "title": "Add a pickup-time field to the order form; keep the PR a draft.", "full": "(day 2) Add a pickup-time field to the order form; keep the PR a draft.", "done_when": "draft PR green"}, {"id": "T-16", "owner": "Chief", "lane": "chief", "days": 1, "title": "Daily board refresh (standing).", "full": "Daily board refresh (standing).", "done_when": "page rebuilt today"}, {"id": "T-17", "owner": "Alex", "lane": "owner", "days": 1, "title": "Taste-test the new rye loaf and pick a price.", "full": "Taste-test the new rye loaf and pick a price.", "done_when": "price in the backlog row"}], "waiting": [{"n": 1, "key": "w-108dac22", "title": "Send the first catering offer", "tag": "money, 5 min", "risk": false, "full": "the email draft is in the Drafts folder."}, {"n": 2, "key": "w-728cf9e7", "title": "Review draft PR #4 (order form)", "tag": "", "risk": false, "full": "checks are green."}, {"n": 3, "key": "w-dc052f6f", "title": "Supplier invoice due Friday", "tag": "money", "risk": false, "full": "flour order, already approved in principle."}, {"n": 4, "key": "w-2965de89", "title": "Turn on two-step login for the shop email", "tag": "risk, 2 min", "risk": true, "full": ""}], "backlog": [{"id": "T-20", "p": 1, "owner": "Builder", "lane": "builder", "title": "Print-friendly menu page for the website.", "ok": false}, {"id": "T-21", "p": 2, "owner": "Scout", "lane": "scout", "title": "Compare three delivery apps' fees for small bakeries.", "ok": false}, {"id": "T-22", "p": 2, "owner": "Alex", "lane": "owner", "title": "Pick the holiday opening hours.", "ok": true}, {"id": "T-23", "p": 3, "owner": "Builder", "lane": "builder", "title": "Publish the order form to the live site.", "ok": true}], "queue": [{"id": "Job 31", "title": "Add allergen tags to every menu item."}], "ideas": 2, "done_today": {"scout": 1}, "done_total": 2, "today_label": "Today (2026-12-01)", "next_job": 32, "crew": {"team": "Harbour Street Bakery (sample team)", "timezone": "UTC", "as_of": "2026-12-01", "goal": {"draft": false, "line": "Book the first three paying catering orders for Harbour Street Bakery.", "source": "Made-up sample. The goal is read from the board's '## The goal' section when it has one.", "tracks": [{"name": "Cash engine", "what": "Catering orders", "state": "menu and price sheet are ready; 0 orders booked.", "gate": "Alex sends the first offer email.", "who": "owner"}, {"name": "Asset", "what": "Order form", "state": "built and tested on a branch.", "gate": "Alex reviews the draft PR.", "who": "owner"}, {"name": "Hedge", "what": "Weekend market stall", "state": "running every Saturday.", "gate": "none this week.", "who": "builder"}], "from_board": true}, "lanes": [{"id": "owner", "name": "Alex", "role": "Owner. Nothing is spent, sent, merged, deployed or deleted without their word.", "where": "Phone, laptop"}, {"id": "chief", "name": "Chief", "role": "Daily run. Keeps the board, hands out work, checks results.", "where": "Daily 07:00", "match": ["chief"]}, {"id": "chats", "name": "Helper chats", "role": "One-off helpers for planning and drafts.", "where": "Chat app"}, {"id": "builder", "name": "Builder", "role": "Writes code overnight. Opens draft PRs, never merges.", "where": "Laptop, 23:00 to 06:00", "match": ["builder", "nightly batch"]}, {"id": "scout", "name": "Scout", "role": "Research from public pages only.", "where": "Cloud", "match": ["scout"]}, {"id": "server", "name": "Server jobs", "role": "Timed jobs with no agent: backups and mirrors.", "where": "Small VPS"}], "runs_note": "Times are UTC. Typed by hand from the cron lists.", "runs": [{"lane": "server", "start": "22:30", "label": "Mirror the repos"}, {"lane": "builder", "start": "23:00", "end": "06:00", "label": "Night queue: one coding job after another"}, {"lane": "server", "start": "02:00", "label": "Encrypted backup"}, {"lane": "chief", "start": "07:00", "label": "Daily chief run: set Today, check results"}, {"lane": "scout", "start": "10:00", "label": "Research task of the day"}]}, "built": "2026-12-02T21:39:45Z", "board_mtime": "2026-12-02T21:38:41Z"};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tz = D.crew.timezone || "UTC";
+const fmt = (d, o) => new Intl.DateTimeFormat("en-CA", Object.assign({timeZone: tz}, o)).format(d);
+const lanes = D.crew.lanes, laneName = Object.fromEntries(lanes.map(l => [l.id, l.name]));
+const by = (arr, lane) => arr.filter(x => x.lane === lane);
+const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const nowParts = fmt(new Date(), {hour: "2-digit", minute: "2-digit", hour12: false}).split(":").map(Number);
+const nowMin = (nowParts[0] % 24) * 60 + nowParts[1];
+const ORIGIN = 18 * 60;                       // the strip runs 18:00 to 18:00 so the night shift stays in one piece
+const pos = m => (((m - ORIGIN) % 1440 + 1440) % 1440) / 1440 * 100;
+
+const boardTime = new Date(D.board_mtime);
+const ageH = Math.round((Date.now() - boardTime) / 36e5);
+const needOK = D.backlog.filter(b => b.ok).length;
+const doneToday = Object.values(D.done_today).reduce((a, b) => a + b, 0);
+
+function job(id, title, bodyHtml){
+  return `<details class="job"><summary><span class="id">${esc(id)}</span><span>${esc(title)}</span></summary><div class="body">${bodyHtml}</div></details>`;
+}
+function yn(kind, key, n, title){
+  return `<span class="yn" data-kind="${esc(kind)}" data-key="${esc(key)}" data-n="${esc(n)}" data-title="${esc(title)}"><button type="button" class="y" data-a="yes" disabled>Yes</button><button type="button" class="n" data-a="no" disabled>No</button><span class="ans"></span></span>`;
+}
+function laneMeta(id){
+  const b = by(D.backlog, id), ok = b.filter(x => x.ok).length, d = D.done_today[id] || 0;
+  const bits = [];
+  if (b.length) bits.push(`${b.length} in the backlog` + (ok ? `, ${ok} need your OK` : ""));
+  if (d) bits.push(`${d} finished today`);
+  return bits.length ? `<div class="meta">${bits.join(" · ")}</div>` : "";
+}
+function nextUp(id){
+  const b = by(D.backlog, id).slice().sort((a, c) => a.p - c.p);
+  if (!b.length) return "";
+  const free = b.find(x => !x.ok), n = free || b[0];
+  return `<div class="nextup"><b>Next up</b><span class="id">${esc(n.id)}</span><span>${esc(n.title)}</span>${n.ok ? `<span class="pill paint">held for your OK</span>` : ""}</div>`;
+}
+function outstanding(id, label){
+  const b = by(D.backlog, id).slice().sort((a, c) => a.p - c.p);
+  if (!b.length) return "";
+  return `<details class="out"><summary>${label || "Outstanding"}: ${b.length} job${b.length > 1 ? "s" : ""}</summary><ul>` +
+    b.map(x => `<li><span class="id">${esc(x.id)}</span><span>${esc(x.title)}</span>${x.ok ? `<span class="pill paint">your OK</span>${yn("backlog", x.id, x.id, x.title)}` : ""}</li>`).join("") + `</ul></details>`;
+}
+function rowFor(l){
+  let work = "";
+  if (l.id === "owner"){
+    const w = D.waiting, show = 5;
+    work = w.map((x, i) => `<div ${i >= show ? "hidden data-more" : ""}>` + job("#" + x.n, x.title,
+      `${x.tag ? `<p><span class="pill ${x.risk ? "risk" : ""}">${esc(x.tag)}</span></p>` : ""}<p>${esc(x.full)}</p>`) + `<div class="ynrow">${yn("waiting", x.key, "#" + x.n, x.title)}</div></div>`).join("");
+    if (w.length > show) work += `<button class="more" type="button" id="moreBtn">Show all ${w.length} things waiting on you</button>`;
+    const mine = by(D.backlog, "owner").length;
+    work += `<div class="meta">Most important first.</div>` + outstanding("owner", "Also yours in the backlog");
+  } else {
+    const t = by(D.today, l.id);
+    work = t.map(x => job(x.id, (x.days >= 3 ? "Day " + x.days + ", stuck? " : "") + x.title, `<p>${esc(x.full)}</p><p class="dw"><b>Done when:</b> ${esc(x.done_when)}</p><p class="dw">Owner: ${esc(x.owner)}</p>`)).join("");
+    if (l.id === "code" && D.queue.length)
+      work += D.queue.slice(0, 6).map(q => job(q.id, q.title, `<p>Reserved on the board for the night queue. It opens a PR; you merge.</p>`)).join("")
+           + (D.queue.length > 6 ? `<div class="meta">${D.queue.length - 6} more jobs reserved. Next free job number: ${esc(D.next_job)}.</div>` : "");
+    if (!work) work = `<div class="idle">${esc(l.id === "server" ? "Runs on a timer. See the day strip below." : l.idle ? l.idle : "Nothing on today's list.")}</div>`;
+    work += nextUp(l.id) + outstanding(l.id) + laneMeta(l.id);
+  }
+  return `<div class="row ${l.id === "owner" ? "you" : ""}"><div class="who"><h3>${esc(l.name)}</h3><p>${esc(l.role)}</p><p class="where">${esc(l.where)}</p></div><div class="work">${work}</div></div>`;
+}
+function strip(){
+  const ids = [...new Set(D.crew.runs.map(r => r.lane))];
+  const ordered = lanes.filter(l => ids.includes(l.id));
+  let h = `<div class="strip"><div></div><div class="axis">` +
+    [18, 21, 0, 3, 6, 9, 12, 15].map((hr, i) => `<span style="left:${i * 12.5}%">${String(hr).padStart(2, "0")}:00</span>`).join("") + `</div>`;
+  for (const l of ordered){
+    h += `<div class="name">${esc(l.name)}</div><div class="trackbar">`;
+    for (const r of D.crew.runs.filter(r => r.lane === l.id)){
+      const a = pos(mins(r.start));
+      if (r.end){ const w = ((mins(r.end) - mins(r.start)) % 1440 + 1440) % 1440 / 1440 * 100; h += `<span class="blk" style="left:${a}%;width:${Math.min(w, 100 - a)}%" title="${esc(r.start + " to " + r.end + " " + r.label)}"></span>`; }
+      else h += `<span class="blk pt" style="left:${a}%" title="${esc(r.start + " " + r.label)}"></span>`;
+    }
+    h += `<span class="now" style="left:${pos(nowMin)}%" title="now"></span></div>`;
+  }
+  return h + `</div>`;
+}
+function sheet(){
+  const runs = D.crew.runs.map(r => {
+    const s = mins(r.start), e = r.end ? mins(r.end) : null;
+    const on = e !== null && (((nowMin - s) % 1440 + 1440) % 1440) < (((e - s) % 1440 + 1440) % 1440);
+    return Object.assign({}, r, {on, wait: ((s - nowMin) % 1440 + 1440) % 1440});
+  }).sort((a, b) => (b.on - a.on) || (a.wait - b.wait));
+  let nextDone = false;
+  return `<ol class="sheet">` + runs.map(r => {
+    let c = r.on ? "on" : "";
+    if (!r.on && !nextDone){ c = "next"; nextDone = true; }
+    return `<li class="${c}"><time>${esc(r.start)}${r.end ? "–" + esc(r.end) : ""}</time><div>${esc(r.label)}<small>${esc(laneName[r.lane] || r.lane)}${r.on ? " · running now" : ""}</small></div></li>`;
+  }).join("") + `</ol>`;
+}
+const p1 = D.backlog.filter(b => b.p === 1);
+const stuckJobs = D.today.filter(x => x.days >= 3);
+const held = D.backlog.filter(b => b.ok && b.lane !== "owner");
+const stuckHtml = `<section class="stuck" aria-label="Stuck paths"><h2>Stuck paths: who can unstick them</h2><ul>` +
+  stuckJobs.map(x => `<li><span class="id">${esc(x.id)}</span> has been on the daily list ${x.days} days (${esc(laneName[x.lane])}). ${esc(x.title)} <b>Help from:</b> Chief, then you.</li>`).join("") +
+  D.crew.goal.tracks.filter(t => t.who === "owner").map(t => `<li><b>${esc(t.what)}</b> is waiting at its gate. ${esc(t.gate)} <b>Help from:</b> you.</li>`).join("") +
+  (held.length ? `<li>${held.length} backlog jobs for the team are held until you say OK. They are marked in each row below. <b>Help from:</b> you.</li>` : "") +
+  `</ul></section>`;
+const g = D.crew.goal;
+document.getElementById("app").innerHTML = `
+<header>
+  <div><h1>Dispatch board</h1>
+    <div class="sub">${esc(D.crew.team)} · board as of ${esc(fmt(boardTime, {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false}))} ${esc(D.crew.timezone || "UTC")}
+    ${ageH >= 30 ? `<span class="stale"> · this snapshot is ${ageH} h old</span>` : ""}</div></div>
+  <div class="stats"><span><b>${D.waiting.length}</b>waiting on you</span><span><b>${D.today.length}</b>on today's list</span><span><b>${D.backlog.length}</b>in the backlog</span><span><b>${needOK}</b>need your OK</span><span><b>${stuckJobs.length}</b>stuck on today's list</span><span><b>${D.ideas}</b>ideas parked</span><span><b>${doneToday}</b>finished today</span></div>
+</header>
+
+<section class="goal" aria-label="The goal">
+  <div class="eyebrow">The goal ${g.draft ? `<span class="pill paint">Draft: yours to confirm</span>` : ""}</div>
+  <p class="goal-line">${esc(g.line)}</p>
+  <div class="tracks">${g.tracks.map(t => `<div class="track"><h3>${esc(t.name)}<span>${esc(t.what)}</span></h3><div>${esc(t.state)}</div><div class="gate">Next gate: ${esc(t.gate)}</div></div>`).join("")}</div>
+  <div class="src">${esc(g.source)}</div>
+</section>
+
+${stuckHtml}
+
+<section><h2>Who is on what</h2><div class="sub" style="margin-bottom:8px">Tap any job for the detail and how it gets checked. Next up is the job each one picks up when today's list is done.</div>
+  <div class="rows">${lanes.map(rowFor).join("")}</div></section>
+
+<section><h2>The day, hour by hour</h2>
+  <div class="day"><div class="scroll">${strip()}</div>${sheet()}
+  <div class="src" style="margin-top:10px">${esc(D.crew.runs_note)} The red line is now.</div></div></section>
+
+<section><h2>Top of the backlog</h2><div class="sub" style="margin-bottom:8px">${p1.length} priority-1 jobs that are not on today's list yet.</div>
+  <div class="day scroll"><table><thead><tr><th>Job</th><th>What</th><th>Who</th><th>Your OK</th></tr></thead><tbody>
+  ${p1.map(b => `<tr><td class="id">${esc(b.id)}</td><td>${esc(b.title)}</td><td>${esc(laneName[b.lane])}</td><td>${b.ok ? `<span class="pill paint">needed</span> ${yn("backlog", b.id, b.id, b.title)}` : ""}</td></tr>`).join("")}
+  </tbody></table></div></section>
+
+<section><h2>Decisions you've made</h2><div class="sub">Each Yes or No is saved here with the time. Newest first. The team reads this log.</div>
+  <div class="meta" id="decNote">Loading…</div><ul id="decList"></ul></section>
+
+<footer>A snapshot built from the team task board (handoff-tasks.md) by dispatch-board, a small open-source script. It does not update by itself: ask any chat to "refresh the dispatch board". Job detail is cut short here; the board has the full text.</footer>`;
+
+const btn = document.getElementById("moreBtn");
+if (btn) btn.addEventListener("click", () => { document.querySelectorAll("[data-more]").forEach(e => e.hidden = false); btn.hidden = true; });
+
+(async () => {
+  const note = document.getElementById("decNote"), list = document.getElementById("decList");
+  let db = null;
+  try { db = (typeof claude !== "undefined" && claude.use) ? await claude.use("db") : null; } catch (e) { db = null; }
+  if (!db){ note.textContent = "Saving is off in this view. Open the board in Claude to use Yes / No."; return; }
+  document.querySelectorAll(".yn button").forEach(b => b.disabled = false);
+  note.textContent = "Loading…";
+  const timer = setTimeout(() => { note.textContent = "Can't reach the decision log yet. Your clicks still save when it connects."; }, 10000);
+  const when = iso => { const d = new Date(iso); return isNaN(d) ? "" : fmt(d, {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false}); };
+  function render(docs){
+    const latest = new Map();
+    docs.forEach(d => { if (d && d.item && !latest.has(d.item)) latest.set(d.item, d); });
+    document.querySelectorAll(".yn").forEach(w => {
+      const a = w.querySelector(".ans"), d = latest.get(w.dataset.key);
+      a.className = "ans" + (d ? " " + (d.answer === "yes" ? "yes" : "no") : "");
+      a.textContent = d ? "You said " + (d.answer === "yes" ? "YES" : "NO") + " · " + when(d.at) : "";
+    });
+    list.textContent = "";
+    docs.slice(0, 60).forEach(d => {
+      const li = document.createElement("li"), t = document.createElement("span"), a = document.createElement("span"), x = document.createElement("span");
+      t.textContent = when(d.at);
+      a.textContent = d.answer === "yes" ? "YES" : "NO"; a.className = "a " + (d.answer === "yes" ? "yes" : "no");
+      x.textContent = (d.n ? d.n + " " : "") + (d.title || "");
+      li.append(t, a, x); list.append(li);
+    });
+    if (!docs.length) note.textContent = "No decisions yet."; else note.textContent = "";
+  }
+  db.collection("decisions").orderBy("at", "desc").limit(300).onSnapshot(
+    snap => { clearTimeout(timer); render(snap.docs.map(d => d.data())); },
+    err => { clearTimeout(timer); note.textContent = "Decision log unavailable (" + ((err && err.code) || "error") + ")."; });
+  document.addEventListener("click", async ev => {
+    const b = ev.target.closest && ev.target.closest(".yn button");
+    if (!b || b.disabled) return;
+    const w = b.closest(".yn"), btns = w.querySelectorAll("button"), a = w.querySelector(".ans");
+    btns.forEach(x => x.disabled = true);
+    const at = new Date().toISOString();
+    try {
+      await db.collection("decisions").doc(at.replace(/\D/g, "") + "-" + w.dataset.key).set({
+        item: w.dataset.key, kind: w.dataset.kind, n: w.dataset.n, title: w.dataset.title,
+        answer: b.dataset.a, at, board_date: D.board_date, built: D.built });
+    } catch (e) { a.className = "ans no"; a.textContent = "Not saved (" + ((e && e.code) || "error") + "). Tap again."; }
+    btns.forEach(x => x.disabled = false);
+  });
+})();
+</script>
+</body>
+</html>
