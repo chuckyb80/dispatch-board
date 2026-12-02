@@ -163,7 +163,7 @@ def parse(text, crew):
 
     _, rows = find(secs, "Done")
     for line in rows:
-        mm = re.match(r"^\| (\d{4}-\d{2}-\d{2}) \|", line)
+        mm = re.match(r"^\| (\d{4}-\d{2}-\d{2})(?: \d{1,2}:\d{2})? \|", line)
         if not mm:
             continue
         data["done_total"] += 1
