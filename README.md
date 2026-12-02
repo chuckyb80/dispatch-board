@@ -7,6 +7,8 @@ job runs through the day.
 
 No server, no database, no dependencies. One Python script and one HTML template.
 
+![The sample board on a phone-width screen](docs/sample-phone.png)
+
 ## Try it on the sample
 
 ```
