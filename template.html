@@ -138,6 +138,9 @@ const tz = D.crew.timezone || "UTC";
 const fmt = (d, o) => new Intl.DateTimeFormat("en-CA", Object.assign({timeZone: tz}, o)).format(d);
 const lanes = D.crew.lanes, laneName = Object.fromEntries(lanes.map(l => [l.id, l.name]));
 const by = (arr, lane) => arr.filter(x => x.lane === lane);
+const normT = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 40);
+const OC = D.outcomes || {keys: {}, titles: {}, mysteps: []};
+const outcomeFor = (key, title) => (OC.keys || {})[key] || (OC.titles || {})[normT(title)] || null;
 const mins = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const nowParts = fmt(new Date(), {hour: "2-digit", minute: "2-digit", hour12: false}).split(":").map(Number);
 const nowMin = (nowParts[0] % 24) * 60 + nowParts[1];
@@ -174,11 +177,17 @@ function outstanding(id, label){
   return `<details class="out"><summary>${label || "Outstanding"}: ${b.length} job${b.length > 1 ? "s" : ""}</summary><ul>` +
     b.map(x => `<li><span class="id">${esc(x.id)}</span><span>${esc(x.title)}</span>${x.ok ? `<span class="pill paint">your OK</span>${yn("backlog", x.id, x.id, x.title)}` : ""}</li>`).join("") + `</ul></details>`;
 }
+function mySteps(){
+  const s = OC.mysteps || [];
+  if (!s.length) return "";
+  return `<details class="out" open><summary>You said yes, and the next step is yours: ${s.length}</summary><ul>` +
+    s.map(x => `<li><span class="id">${esc(x.ref)}</span><span>${esc(x.title)}${x.note ? ` <small>(${esc(x.note)})</small>` : ""}</span></li>`).join("") + `</ul></details>`;
+}
 function rowFor(l){
   let work = "";
   if (l.id === "owner"){
     const w = D.waiting, show = 5;
-    work = w.map((x, i) => `<div ${i >= show ? "hidden data-more" : ""}>` + job("#" + x.n, x.title,
+    work = mySteps() + w.map((x, i) => `<div ${i >= show ? "hidden data-more" : ""}>` + job("#" + x.n, x.title,
       `${x.tag ? `<p><span class="pill ${x.risk ? "risk" : ""}">${esc(x.tag)}</span></p>` : ""}<p>${esc(x.full)}</p>`) + `<div class="ynrow">${yn("waiting", x.key, "#" + x.n, x.title)}</div></div>`).join("");
     if (w.length > show) work += `<button class="more" type="button" id="moreBtn">Show all ${w.length} things waiting on you</button>`;
     const mine = by(D.backlog, "owner").length;
@@ -284,14 +293,16 @@ if (btn) btn.addEventListener("click", () => { document.querySelectorAll("[data-
     document.querySelectorAll(".yn").forEach(w => {
       const a = w.querySelector(".ans"), d = latest.get(w.dataset.key);
       a.className = "ans" + (d ? " " + (d.answer === "yes" ? "yes" : "no") : "");
-      a.textContent = d ? "You said " + (d.answer === "yes" ? "YES" : "NO") + " · " + when(d.at) : "";
+      const o = outcomeFor(w.dataset.key, w.dataset.title);
+      a.textContent = d ? "You said " + (d.answer === "yes" ? "YES" : "NO") + " · " + when(d.at) + (o ? " · " + o.status : "") : "";
     });
     list.textContent = "";
     docs.slice(0, 60).forEach(d => {
       const li = document.createElement("li"), t = document.createElement("span"), a = document.createElement("span"), x = document.createElement("span");
       t.textContent = when(d.at);
       a.textContent = d.answer === "yes" ? "YES" : "NO"; a.className = "a " + (d.answer === "yes" ? "yes" : "no");
-      x.textContent = (d.n ? d.n + " " : "") + (d.title || "");
+      const o = outcomeFor(d.item, d.title);
+      x.textContent = (d.n ? d.n + " " : "") + (d.title || "") + (o ? " · " + o.status + (o.note ? ": " + o.note : "") : "");
       li.append(t, a, x); list.append(li);
     });
     if (!docs.length) note.textContent = "No decisions yet."; else note.textContent = "";

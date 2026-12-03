@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -174,6 +174,76 @@ def parse(text, crew):
     return data
 
 
+def decisions_from_board(text):
+    """Say what came of each Yes/No tap: read the board's Decisions log, the Done table and
+    blocked backlog rows. Returns outcomes keyed by T-number and by title, plus the YES taps
+    whose next step is the owner's own (shown at the top of the owner's row)."""
+    secs = sections(text)
+    norm = lambda s: re.sub(r"[^a-z0-9]+", "", clean(s).lower())[:40]
+    m = re.search(r'^updated:\s*"?(\d{4}-\d{2}-\d{2})', text, re.M)
+    try:
+        cutoff = (datetime.strptime(m.group(1), "%Y-%m-%d") - timedelta(days=10)).strftime("%Y-%m-%d") if m else ""
+    except ValueError:
+        cutoff = ""
+
+    def classify(note):
+        n = note.lower()
+        if re.search(r"stale|already done|no new action|no action", n):
+            return "nothing to do"
+        if re.search(r"own step|chuck runs|your step|sign-in is his|his own", n):
+            return "your step"
+        if re.search(r"\bdone\b|\bpaused\b", n):
+            return "done"
+        if re.search(r"confirm in chat|chat confirm", n):
+            return "waiting for your word in chat"
+        if re.search(r"safe work", n):
+            return "OK'd for safe work"
+        return "recorded"
+
+    keys, titles, steps, confirmed = {}, {}, [], set()
+    _, rows = find(secs, "Decisions log")
+    for line in rows:  # newest first: the first line seen for an item is its latest
+        mm = re.match(r"^- (\d{4}-\d{2}-\d{2})[^|]*\|\s*(YES|NO|CHAT)\s*\|\s*([^|]+?)\s*(?:\|\s*(.*))?$", line)
+        if not mm:
+            continue
+        day, ans, what, note = mm.groups()
+        note = re.sub(r"dispatch board click( \+ chat word)?[;:]?\s*|YES recorded;?\s*", "", note or "").strip(" ;:")
+        if ans == "CHAT":
+            confirmed.update(re.findall(r"T-\d+", what + " " + note))
+            continue
+        r = re.match(r"^(T-\d+|#\d+)\s+(.*)", clean(what))
+        ref, title = (r.group(1), r.group(2)) if r else ("", clean(what))
+        o = {"status": classify(note) if ans == "YES" else "you said no", "note": short(note, 90)}
+        store, k = (keys, ref) if ref.startswith("T-") else (titles, norm(title))
+        if k in store:
+            continue
+        store[k] = o
+        if ans == "YES" and o["status"] == "your step" and day >= cutoff:
+            steps.append({"ref": ref or "-", "title": short(title, 70), "note": o["note"]})
+
+    for tid in confirmed:
+        if keys.get(tid, {}).get("status") == "waiting for your word in chat":
+            keys[tid] = {"status": "confirmed in chat", "note": ""}
+    seen = set()
+    _, rows = find(secs, "Done")
+    for line in rows:  # newest first
+        mm = re.match(r"^\| \d{4}-\d{2}-\d{2}(?: \d{1,2}:\d{2})? \| (T-\d+)( \(part\))? \|", line)
+        if not mm or mm.group(1) not in keys or mm.group(1) in seen:
+            continue
+        seen.add(mm.group(1))
+        c = cells(line)
+        keys[mm.group(1)] = {"status": "part done" if mm.group(2) else "done", "note": short(c[3], 90) if len(c) > 3 else ""}
+    _, rows = find(secs, "Backlog")
+    for line in rows:
+        if not re.match(r"^\| T-\d+", line):
+            continue
+        c = cells(line)
+        if len(c) > 3 and c[0] in keys and "**Blocked" in c[3]:
+            keys[c[0]] = {"status": "blocked", "note": short(re.sub(r"^\*\*Blocked[^*]*\*\*\s*", "", c[3]), 90)}
+    steps = [s for s in steps if not s["ref"].startswith("T-") or keys.get(s["ref"], {}).get("status") == "your step"]
+    return {"keys": keys, "titles": titles, "mysteps": steps[:8]}
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -183,6 +253,7 @@ def main():
     text = board.read_text(encoding="utf-8").replace("\r\n", "\n")
     goal_from_board(text, crew)
     data = parse(text, crew)
+    data["outcomes"] = decisions_from_board(text)
     data["crew"] = crew
     data["built"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     data["board_mtime"] = datetime.fromtimestamp(board.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
